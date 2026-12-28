@@ -1,0 +1,32 @@
+name: verifier
+on:
+  workflow_dispatch:
+    inputs:
+      version: { required: true }
+      numero: { required: true }
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+  V: ${{ inputs.version }}
+  N: ${{ inputs.numero }}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: gh release download "$V" -p Installer-Black-Road.exe -R "$GITHUB_REPOSITORY" && md5sum Installer-Black-Road.exe
+      - shell: pwsh
+        run: Start-Process .\Installer-Black-Road.exe -ArgumentList '/S' -Wait; Get-ChildItem "$env:LOCALAPPDATA\Programs\Black Road" -Recurse -File | Select-Object Name,Length; Test-Path "$env:USERPROFILE\Desktop\Black Road.lnk"
+      - run: |
+          cd "$LOCALAPPDATA/Programs/Black Road"; timeout 120 "./Black Road.exe" --headless --audio-driver Dummy --quit-after 1500 -- --relais=ws://127.0.0.1:1 > ~/j.txt 2>&1 || true
+          grep -iE "^version|mise a|SCRIPT ERROR" ~/j.txt; grep -q "^version $N" ~/j.txt; ! grep -qiE "SCRIPT ERROR|installee" ~/j.txt
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          gh release download "$V" -p Black-Road-Linux.tar.gz -R "$GITHUB_REPOSITORY"; md5sum *.gz; tar xzf *.gz; cd Black-Road
+          timeout 120 "./Black Road.sh" --headless --audio-driver Dummy --quit-after 1500 -- --relais=ws://127.0.0.1:1 > ~/j.txt 2>&1 || true
+          grep -iE "^version|mise a|SCRIPT ERROR" ~/j.txt; grep -q "^version $N" ~/j.txt; ! grep -qiE "SCRIPT ERROR|installee" ~/j.txt
