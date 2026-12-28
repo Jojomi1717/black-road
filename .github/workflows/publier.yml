@@ -1,0 +1,16 @@
+name: publier
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D='https://drive.usercontent.google.com/download?export=download&confirm=t&id='
+          curl -fsSL -o Installer-Black-Road.exe "${D}1rAigKNfMzfcNc0_Ybpna0kwdknqIBG34"
+          curl -fsSL -o Black-Road-Linux.tar.gz "${D}16J7vazPAMFIEbk-u7PWULrMi7PGpLhJs"
+          echo "6d0a6b2d25b543deac16751f07139387  Installer-Black-Road.exe" > m; echo "518d332e4e7fb01488eebeab0ad477a6  Black-Road-Linux.tar.gz" >> m; md5sum -c m
+          gh release create v1 Installer-Black-Road.exe Black-Road-Linux.tar.gz -R "${{ github.repository }}" --title "Black Road" --notes "Installateur Windows et version Linux. Le jeu se met à jour tout seul à l’ouverture."
