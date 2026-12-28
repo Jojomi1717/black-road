@@ -25,8 +25,13 @@ jobs:
   linux:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { quoi: [nouveau, ancien] } }
     steps:
+      # le jeu se coupe net en quittant : un vrai terminal (script) est necessaire pour lire ses lignes
       - run: |
-          gh release download "$V" -p Black-Road-Linux.tar.gz -R "$GITHUB_REPOSITORY"; md5sum *.gz; tar xzf *.gz; cd Black-Road
-          timeout 120 "./Black Road.sh" --headless --audio-driver Dummy --quit-after 1500 -- --relais=ws://127.0.0.1:1 > ~/j.txt 2>&1 || true
-          grep -iE "^version|mise a|SCRIPT ERROR" ~/j.txt; grep -q "^version $N" ~/j.txt; ! grep -qiE "SCRIPT ERROR|installee" ~/j.txt
+          [ "${{ matrix.quoi }}" = ancien ] && V=v1
+          gh release download "$V" -p Black-Road-Linux.tar.gz -R "$GITHUB_REPOSITORY"; md5sum *.gz; tar xzf *.gz; cd Black-Road; free -m | sed -n 2p
+          (for i in $(seq 25); do ps -C BlackRoad.x86_64 -o rss= | awk '{print "memoire",int($1/1024)}'; sleep 3; done) > ~/m.txt &
+          script -qec 'timeout 100 "./Black Road.sh" --headless --audio-driver Dummy --quit-after 1500 -- --relais=ws://127.0.0.1:1' ~/j.txt > /dev/null 2>&1 || echo "sortie $?"
+          sort -k2 -n ~/m.txt | tail -1; tr -d '\r' < ~/j.txt > ~/k.txt; grep -vE "^$" ~/k.txt | head -30; sudo dmesg | grep -i "out of memory" || echo "pas de manque de memoire"
+          if [ "${{ matrix.quoi }}" = nouveau ]; then grep -q "^version $N" ~/k.txt; ! grep -qiE "SCRIPT ERROR|installee" ~/k.txt; fi
